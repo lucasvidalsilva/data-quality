@@ -1,3 +1,25 @@
+# Secrets
 .env
+
+# Python
 .venv/
-*.csv
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Data
+*.duckdb
+*.duckdb.wal
+data/
+
+# Great Expectations
+gx/uncommitted/
+
+# dbt
+transform/target/
+transform/dbt_packages/
+transform/logs/
+
+# IDE
+.vscode/
+.idea/

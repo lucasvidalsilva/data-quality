@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: stg_weather
+    description: "Visão limpa e tipada dos dados climáticos validados pelo contrato GX."
+    columns:
+      - name: city_name
+        description: "Nome da cidade em lowercase."
+        tests:
+          - not_null
+      - name: temperature_c
+        description: "Temperatura em graus Celsius."
+        tests:
+          - not_null
+      - name: humidity_pct
+        description: "Umidade relativa em percentual (0-100)."
+        tests:
+          - not_null
+      - name: pressure_hpa
+        description: "Pressão atmosférica em hectopascal."
+      - name: weather_condition
+        description: "Condição climática principal (clear, clouds, rain, etc)."
+      - name: captured_at
+        description: "Timestamp da coleta do dado."
+        tests:
+          - not_null

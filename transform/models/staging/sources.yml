@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: main
+    description: "Dados brutos ingeridos pela pipeline Python e validados pelo GX."
+    tables:
+      - name: raw_weather
+        description: "Dados climáticos da OpenWeather API — uma linha por cidade por coleta."
+        columns:
+          - name: city
+            tests:
+              - not_null
+          - name: temp
+            tests:
+              - not_null
+          - name: ingested_at
+            tests:
+              - not_null

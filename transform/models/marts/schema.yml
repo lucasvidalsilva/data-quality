@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: fct_weather_summary
+    description: "Tabela fato consolidada — uma linha por cidade com métricas agregadas."
+    columns:
+      - name: city_name
+        description: "Nome da cidade padronizado."
+        tests:
+          - unique
+          - not_null
+
+      - name: avg_temp_c
+        description: "Temperatura média calculada em °C."
+
+      - name: min_temp_c
+        description: "Temperatura mínima registrada em °C."
+
+      - name: max_temp_c
+        description: "Temperatura máxima registrada em °C."
+
+      - name: avg_humidity_pct
+        description: "Umidade média em percentual."
+
+      - name: total_readings
+        description: "Total de leituras coletadas para a cidade."
+
+      - name: last_update
+        description: "Horário da última coleta aprovada pelo contrato."
+        tests:
+          - not_null

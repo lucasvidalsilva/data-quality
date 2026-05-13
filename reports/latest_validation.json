@@ -1,0 +1,35 @@
+{
+  "success": false,
+  "total_expectations": 6,
+  "failed_expectations": 3,
+  "failures": [
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": {
+        "batch_id": "weather_source-raw_weather",
+        "column": "city"
+      },
+      "details": "{'element_count': 5, 'unexpected_count': 1, 'unexpected_percent': 20.0, 'partial_unexpected_list': [nan], 'partial_unexpected_counts': [{'value': nan, 'count': 1}], 'partial_unexpected_index_list': [1]}"
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": {
+        "batch_id": "weather_source-raw_weather",
+        "column": "temp",
+        "min_value": -60.0,
+        "max_value": 60.0
+      },
+      "details": "{'element_count': 5, 'unexpected_count': 1, 'unexpected_percent': 20.0, 'partial_unexpected_list': [999.0], 'missing_count': 0, 'missing_percent': 0.0, 'unexpected_percent_total': 20.0, 'unexpected_percent_nonmissing': 20.0, 'partial_unexpected_counts': [{'value': 999.0, 'count': 1}], 'partial_unexpected_index_list': [2]}"
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": {
+        "batch_id": "weather_source-raw_weather",
+        "column": "humidity",
+        "min_value": 0.0,
+        "max_value": 100.0
+      },
+      "details": "{'element_count': 5, 'unexpected_count': 1, 'unexpected_percent': 20.0, 'partial_unexpected_list': [150], 'missing_count': 0, 'missing_percent': 0.0, 'unexpected_percent_total': 20.0, 'unexpected_percent_nonmissing': 20.0, 'partial_unexpected_counts': [{'value': 150, 'count': 1}], 'partial_unexpected_index_list': [0]}"
+    }
+  ]
+}
