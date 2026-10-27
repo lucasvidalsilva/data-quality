@@ -1,90 +1,95 @@
-# 03 · Observabilidade de Dados com Great Expectations
+# Data Quality — contratos antes da transformação
 
-> Dado ruim chega silencioso e estraga decisão. Contratos de qualidade e alertas automáticos previnem que lixo chegue no destino.
+Projeto demonstrativo de qualidade de dados climáticos com Python, DuckDB, Great Expectations e modelos dbt.
+
+**Estado:** os componentes existem e os testes unitários cobrem o contrato em memória. Ainda não há um orquestrador que conecte ingestão, validação e dbt; o Slack é opcional e o envio real não possui teste automatizado.
 
 ## Problema
 
-Sem contratos de dados, qualquer mudança upstream (novo campo nulo, range diferente, tipo errado) propaga silenciosamente até virar bug em dashboard ou modelo de ML. Quando alguém descobre, o estrago já foi feito.
+Mudanças de schema, nulos e valores fora de domínio podem chegar à camada analítica sem quebrar tecnicamente um pipeline. Este projeto explicita seis regras antes da transformação:
 
-## Solução
+- cidade e condição não nulas;
+- temperatura entre -60 °C e 60 °C;
+- umidade entre 0% e 100%;
+- pressão entre 870 hPa e 1084 hPa;
+- conjunto de colunas esperado.
 
-Pipeline com camadas de validação usando **Great Expectations**. Cada registro passa por um contrato formal antes de ser promovido para a camada analítica. Falhas são bloqueadas automaticamente e geram alertas no Slack em tempo real.
+## Componentes implementados
 
+```mermaid
+flowchart LR
+    API["OpenWeather API"] --> ING["ingest_weather.py"]
+    ING --> RAW["DuckDB · raw_weather"]
+    RAW --> GX["Great Expectations checkpoint"]
+    GX -->|PASS| READY["dados aptos para dbt"]
+    GX -->|FAIL| REPORT["JSON report"]
+    GX -->|FAIL e webhook configurado| SLACK["Slack"]
+    READY -. execução manual .-> DBT["dbt staging + mart"]
 ```
-OpenWeather API (5 cidades)
-    └── Ingestion (Python → DuckDB)
-        └── Great Expectations Checkpoint
-            ├── PASS → dbt transform (staging → marts)
-            └── FAIL → Slack Alert + JSON Report
+
+O checkpoint encerra com código diferente de zero quando o contrato falha. O modo `--inject-error` altera uma cópia em memória para demonstrar o caminho de rejeição. O arquivo `reports/latest_validation.json` versionado contém um exemplo de falha com três expectativas violadas; não é histórico operacional contínuo.
+
+## Configuração
+
+Pré-requisitos: Python 3.10+ e uma chave da OpenWeather.
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# Linux/macOS: source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env
 ```
 
-## Dataset
+O `SLACK_WEBHOOK_URL` pode ficar vazio; nesse caso o código registra que o alerta foi pulado.
 
-**OpenWeather API (free tier)**
-Série temporal de temperatura, umidade, pressão e condição climática para 5 cidades brasileiras: São Paulo, Rio de Janeiro, Curitiba, Salvador e Brasília.
+## Executar por etapa
 
-Fonte: https://openweathermap.org/api
+```bash
+# 1. Ingestão para DuckDB
+python -m src.pipeline.ingest_weather
 
-## Stack
+# 2. Validação do contrato
+python -m src.expectations.checkpoint
 
-| Camada | Tecnologia | Papel |
-|---|---|---|
-| Fonte | OpenWeather API | Dados climáticos em tempo real |
-| Ingestão | Python + DuckDB | Coleta e persistência local |
-| Validação | Great Expectations 1.x | Contratos de qualidade automatizados |
-| Transformação | dbt Core + dbt-duckdb | staging → marts com testes |
-| Alertas | Slack Incoming Webhooks | Notificação em tempo real de falhas |
-| Relatórios | JSON Reports | Histórico de validações |
+# 3. Demonstração de falha controlada
+python -m src.expectations.checkpoint --inject-error
+
+# 4. Transformações, somente depois de um PASS
+cd transform
+dbt run --profiles-dir .
+dbt test --profiles-dir .
+```
+
+Não existe `run.py` neste repositório. A promoção ao dbt depende hoje de o operador respeitar a ordem acima; o código ainda não impede uma execução manual do dbt após falha.
+
+## Testes
+
+```bash
+python -m pytest -q
+```
+
+Os seis testes usam DataFrames locais e confirmam cenários válidos, nulos e faixas inválidas. Eles não acessam OpenWeather, DuckDB persistente, dbt ou Slack.
 
 ## Estrutura
 
-```
-data_quality/
-├── src/
-│   ├── pipeline/
-│   │   └── ingest_weather.py       # API → DuckDB (raw_weather)
-│   ├── expectations/
-│   │   ├── suite_weather.py        # 6 cláusulas do contrato de dados
-│   │   └── checkpoint.py           # Roda validação + alerta + relatório
-│   └── alerts/
-│       └── slack_notifier.py       # Slack Block Kit dinâmico
-├── transform/
-│   ├── dbt_project.yml
-│   ├── profiles.yml
-│   └── models/
-│       ├── staging/                # stg_weather (view tipada)
-│       └── marts/                  # fct_weather_summary (tabela fato)
-├── tests/
-│   └── test_expectations.py        # Testes unitários do contrato
-├── docs/
-│   └── data_contract.md            # Contrato formal documentado
-├── reports/                        # Relatórios JSON de validação (gitignored)
-├── .env.example
-├── pyproject.toml
-└── README.md
+```text
+src/pipeline/          ingestão da API para DuckDB
+src/expectations/      suite e checkpoint Great Expectations
+src/alerts/            notificação opcional ao Slack
+transform/             projeto dbt-duckdb
+tests/                 contrato unitário em memória
+docs/data_contract.md  regras e justificativas
+reports/               exemplo de relatório JSON
 ```
 
-## Como Rodar
+## Limitações e roadmap
 
-```bash
-# 1. Clonar e entrar no diretório
-cd data_quality
+- falta um comando único que só execute dbt após validação bem-sucedida;
+- a ingestão usa HTTP, não HTTPS, para a OpenWeather;
+- não há deduplicação por cidade e instante de coleta;
+- alerta Slack e transformações dbt não são cobertos por testes;
+- o contrato documentado aceita `temp`, `humidity` e `pressure` nulos, mas as expectations de faixa não equivalem a regras `not_null`;
+- não há CI versionado.
 
-# 2. Instalar dependências
-pip install -e ".[dev]"
-
-# 3. Configurar API key + Slack Webhook
-cp .env.example .env
-
-# 4. Rodar run.py
-python run.py
-```
-
-## O que este projeto demonstra
-
-- **Contratos de dados formais** — regras documentadas e versionadas
-- **Validação automatizada** — Great Expectations como gate de qualidade
-- **Alertas em tempo real** — Slack notifica antes do dado ruim causar estrago
-- **Pipeline defensiva** — dado corrompido é bloqueado, não propagado
-- **Demonstração controlada** — flag `--inject-error` simula falha para showcase
-- **Transformação segura** — dbt só roda sobre dados aprovados pelo contrato
+O próximo incremento útil é um orquestrador testado que produza um run ID, preserve o relatório e bloqueie programaticamente o dbt em caso de falha.
